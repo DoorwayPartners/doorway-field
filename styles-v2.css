@@ -161,3 +161,6 @@ table.blitz { width: 100%; border-collapse: collapse; font-size: 14px; } table.b
 table.blitz th:nth-child(2), table.blitz td:nth-child(2) { text-align: left; } table.blitz tr.me td { font-weight: 800; background: #fff7ed; } .blitz .streak { color: #ea580c; font-weight: 700; }
 .nudge { display: inline-block; font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 8px; margin-left: 4px; background: #e4e4e7; color: #27272a; }
 .nudge.n-due { background: #dc2626; color: #fff; } .nudge.n-prime { background: #fef3c7; color: #92400e; } .nudge.n-second { background: #dbeafe; color: #1e40af; }
+
+/* v2.7 2-a-day pace on Today's Scoreboard */
+.sc-pace i { font-style: normal; color: var(--muted); font-size: 11px; } .sc-pace.hit b, .sc-pace.hit i { color: #16a34a; }

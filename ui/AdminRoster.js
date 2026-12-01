@@ -1,5 +1,5 @@
 // Doorway Field v2.5 — AdminRoster: Admin › "Team & Logins" (Owner + Manager view). Active reps with role, default campaign and login status.
-// Owner: + Add / Update Rep (full name, Agent | Manager, default campaign, 4-digit PIN) → device roster + the Field API roster event (PIN as hash),
+// Owner: + Add / Update Rep (full name, Agent | Manager, default campaign, 6-digit PIN) → device roster + the Field API roster event (PIN as hash),
 // and 1-tap Copy Invite Link on each rep. The Field API accepts roster / invite changes from the Owner only.
 (function () {
   'use strict';
@@ -23,7 +23,7 @@
     if (!DF.isOwner()) return null;
     const name = $('#tm-name').value.trim().slice(0, 40), role = $('#tm-role').value === 'Manager' ? 'Manager' : 'Agent', camp = $('#tm-camp').value, pin = $('#tm-pin').value.trim();
     if (!name) { DF.toast('Enter the rep\'s full name'); return null; }
-    if (pin && !/^\d{4}$/.test(pin)) { DF.toast('PIN = exactly 4 digits'); return null; }
+    if (pin && !DF.PIN_NEW.test(pin)) { DF.toast('PIN = exactly 6 digits'); return null; }
     const list = DF.roster.all().map(x => Object.assign({}, x));
     let r = list.find(x => x.name.toLowerCase() === name.toLowerCase());
     if (r && r.role === 'Owner') { DF.toast('The Owner is edited in the roster below'); return null; }
@@ -32,10 +32,11 @@
       if (list.some(x => x.id === r.id)) r.id += '-' + list.length;
       list.push(r);
     }
+    r.updated_at = new Date().toISOString();                                                         // v2.6.1: this edit's stamp; base rev rides along (merge-safe roster)
     r.role = role;
     if (camp === '*' || role === 'Manager') { r.campaigns = ['*']; delete r.defaultCampaign; }
     else { r.defaultCampaign = camp; r.campaigns = [camp].concat((r.campaigns || []).filter(c => c !== camp && c !== '*')); }   // default first: survives the server roster
-    if (pin) r.pin = DF.hash(r.id + ':' + pin);
+    if (pin) DF.setPin(r, pin);
     await DF.roster.save(list);
     DF.sync.append({ type: 'roster', roster: list }); DF.sync.flush();
     $('#team-form').reset(); render(); DF.toast('Saved: ' + name + (pin ? ' · PIN set' : ''));

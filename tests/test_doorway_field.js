@@ -39,7 +39,7 @@ const guardrails = () => require('./scan_secrets_csp.js').scan(ok);
     ok(cl.icons >= 1 && cl.size === '1' && cl.ring === 'circle', '32 px dual-ring pin images at every zoom + stacked-disc edge layer', cl);
     ok((await page.$$eval('#lead-menu .dispo', b => b.map(x => x.dataset.code))).join() === MENU.join(), 'Lead Menu = the 10 menu codes, in order');
     const attr = await page.evaluate(() => DF.$('.maplibregl-ctrl-attrib').textContent);
-    ok(/Google/.test(attr), 'attribution badge visible (Map data © Google)', attr);
+    ok(/Imagery © Esri/.test(attr) && !/Google/.test(attr), 'attribution badge visible (v2.6.1 default: Imagery © Esri, no Google)', attr);
     const target = rows.rows.find(r => r.status_code === 'NEW' && r.turf_id === 'BROOKLINE-A');
     await page.evaluate(id => DF.map.jumpTo(id), target.lead_id); await idle(page);
     const pt = await page.evaluate(id => { const r = DF.sync.get(id), p = DF.map.instance.project([r.lng, r.lat]), b = DF.$('#map').getBoundingClientRect(); return { x: b.left + p.x, y: b.top + p.y }; }, target.lead_id);

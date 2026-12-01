@@ -27,6 +27,11 @@ const { ok, newPage, ready, tap, OWNER, api } = H;
     const s1 = await page.evaluate(() => ({ s: DF.cardplus.score(), shown: DF.$('#sc-knocks').textContent }));
     await page.click('#sc-team'); const team = await page.evaluate(() => ({ label: DF.$('#sc-team').textContent, s: DF.cardplus.score() })); await page.click('#sc-team');
     ok(s1.s.knocks === s0.knocks + 1 && s1.shown === String(s1.s.knocks) && team.label === 'Team' && team.s.knocks >= s1.s.knocks, "Today's Scoreboard: a knock counts live (Knocks | Contacts | Sold), Me / Team toggle", [s0, s1, team]);
+    const pace = await page.evaluate(() => { const real = DF.sync.events, day = new Date().toISOString(); const me = DF.auth.id;
+      DF.sync.events = () => real().concat([1, 2].map(i => ({ type: 'status', to: 'SOLD', rep: me, device_ts: day, lead_id: 'PACE-' + i })));
+      const hit = DF.cardplus.score(); const r = { hit: hit.paceHit, cls: DF.$('#sc-sold-wrap').classList.contains('hit'), shown: !DF.$('#sc-pace').hidden, title: DF.$('#sc-sold-wrap').title };
+      DF.sync.events = real; const back = DF.cardplus.score(); r.after = back.paceHit; r.afterCls = DF.$('#sc-sold-wrap').classList.contains('hit'); return r; });
+    ok(pace.hit && pace.cls && pace.shown && /hit/.test(pace.title) && !pace.after && !pace.afterCls, "Today's Scoreboard: 2-a-day pace turns green at 2 sold (Me view), back to x/2 otherwise", pace);
     const from = await page.evaluate(() => DF.card.current());
     await page.click('#card-next'); await page.waitForTimeout(300);
     const nx = await page.evaluate(from => { const cur = DF.card.current(), r = DF.sync.get(cur), f = DF.sync.get(from);
@@ -54,7 +59,7 @@ const { ok, newPage, ready, tap, OWNER, api } = H;
       DF.card.dispose(a[2], 'GB', { source: 'bulk', force: true }); DF.card.dispose(a[3], 'P_GB', { source: 'bulk', force: true }); return a; });
     await page.click('.tab[data-tab=list]'); await page.click('#list-fu');
     const fu = await page.evaluate(ids => { const li = DF.$$('#followups li'), firstAppts = li.slice(0, 2).map(x => x.dataset.id);
-      return { visible: !DF.$('#followups').hidden, apptOrder: firstAppts[0] === ids[1] && firstAppts[1] === ids[0], streets: DF.$$('#followups h4').length, nav: DF.$$('#followups .fu-nav').length === li.length,
+      return { visible: !DF.$('#followups').hidden, apptOrder: firstAppts[0] === ids[1] && li.findIndex(x => x.dataset.id === ids[1]) < li.findIndex(x => x.dataset.id === ids[0]), streets: DF.$$('#followups h4').length, nav: DF.$$('#followups .fu-nav').length === li.length,
         hasGb: [ids[2], ids[3]].every(id => !!DF.$('#followups li[data-id="' + id + '"]')), count: DF.$('#fu-count').textContent, n: li.length }; }, fuIds);
     await page.click('#followups li[data-id="' + fuIds[2] + '"] .fu-jump'); await page.waitForTimeout(700);
     const jumped = await page.evaluate(id => DF.currentTab === 'map' && DF.card.current() === id, fuIds[2]);
@@ -92,12 +97,15 @@ const { ok, newPage, ready, tap, OWNER, api } = H;
     await page.click('.tab[data-tab=admin]');
     const tm0 = await page.evaluate(() => ({ rows: DF.$$('#team-body tr').length, roster: DF.roster.all().length, form: !DF.$('#team-form').hidden, ownerInv: !DF.$('#team-body tr[data-id="cristian-coy"] .tm-inv') }));
     await page.fill('#tm-name', 'Rep Dos'); await page.selectOption('#tm-role', 'Agent'); await page.selectOption('#tm-camp', 'AT&T Fiber'); await page.fill('#tm-pin', '2468'); await page.click('#team-form button[type=submit]'); await page.waitForTimeout(250);
+    const tm4 = await page.evaluate(() => ({ toast: DF.$('#toast-msg').textContent, none: !DF.roster.get('rep-dos') }));                  // v2.6.1: new PINs = 6 digits
+    await page.fill('#tm-name', 'Rep Dos'); await page.selectOption('#tm-role', 'Agent'); await page.selectOption('#tm-camp', 'AT&T Fiber'); await page.fill('#tm-pin', '246813'); await page.click('#team-form button[type=submit]'); await page.waitForTimeout(250);
     const tm1 = await page.evaluate(() => { const r = DF.roster.get('rep-dos'), row = DF.$('#team-body tr[data-id="rep-dos"]'), ev = DF.sync.events().filter(e => e.type === 'roster').pop();
-      return { pin: r && r.pin === DF.hash('rep-dos:2468'), dc: r && r.defaultCampaign, first: r && r.campaigns[0], row: row && row.textContent, ev: !!(ev && ev.roster.some(x => x.id === 'rep-dos' && x.pin)) }; });
+      return { pin: r && r.pin === DF.hash('rep-dos:246813') && r.pin_digits === 6 && !!r.pin_set_at && !!r.updated_at, dc: r && r.defaultCampaign, first: r && r.campaigns[0], row: row && row.textContent, ev: !!(ev && ev.roster.some(x => x.id === 'rep-dos' && x.pin)) }; });
     await page.click('#team-body tr[data-id="rep-dos"] .tm-inv'); await page.waitForFunction(() => /token=/.test(DF.$('#invite-out').value));
     const tm2 = await page.evaluate(() => ({ toast: DF.$('#toast-msg').textContent, copied: window.__copied.slice(-1)[0] || '' }));
+    ok(tm4.toast === 'PIN = exactly 6 digits' && tm4.none, 'v2.6.1: a 4-digit PIN for a new rep is refused on the phone (6 digits required)', tm4);
     ok(tm0.rows === tm0.roster && tm0.form && tm0.ownerInv && tm1.pin && tm1.dc === 'AT&T Fiber' && tm1.first === 'AT&T Fiber' && /Rep Dos.*Agent.*AT&T Fiber.*Active · PIN set/.test(tm1.row) && tm1.ev && tm2.toast === 'Invite Link Copied!' && /\?token=/.test(tm2.copied),
-      'Team & Logins: roster table + Add / Update Rep (role, default campaign, 4-digit PIN → Field API roster) + 1-tap Copy Invite Link', { tm0, tm1, tm2 });
+      'Team & Logins: roster table + Add / Update Rep (role, default campaign, 6-digit PIN + pin_digits / pin_set_at / updated_at stamps → Field API roster) + 1-tap Copy Invite Link', { tm0, tm1, tm2 });
     ok(!errors.length && !(await page.evaluate(() => window.__csp.length)), 'no page errors, zero CSP violations (v2.4.4 run)', errors.slice(0, 3));
     // ---- v2.5: zero-clear-data updater (last on this page: it reloads) ----
     await context.route(/version\.json/, r => r.fulfill({ json: { version: '9.9.9', build: 'test' } }));
@@ -199,7 +207,7 @@ const { ok, newPage, ready, tap, OWNER, api } = H;
       'Follow-Ups nudges: Due Now (APPT within the hour, go-backs 5–7 PM), Prime Window: 5–7 PM, 2nd Attempt; Text Customer template on rows', nd);
 
     console.log('Stability (v2.4.5)');
-    const hg = await newPage(L.browser, L.base, { user: OWNER, hang: /mt\d\.google\.com/ }); await ready(hg.page); const t0 = Date.now();
+    const hg = await newPage(L.browser, L.base, { user: OWNER, basemap: 'google', hang: /mt\d\.google\.com/ }); await ready(hg.page); const t0 = Date.now();   // v2.6.1: rep opted in to Google
     await hg.page.waitForFunction(() => DF.map.base === 'esri' && DF.map.ready, null, { timeout: 9000 }).catch(() => {});
     const hgs = await hg.page.evaluate(() => ({ base: DF.map.base, t: (DF.map.instance.getStyle().sources.imagery || {}).tiles + '', label: DF.$('#pill-layers').textContent })), secs = (Date.now() - t0) / 1000;
     await hg.context.close();

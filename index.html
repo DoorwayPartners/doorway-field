@@ -11,10 +11,10 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="styles-v2.css">
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" defer></script>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous" defer></script>
   <script src="config.env.js" defer></script><!-- persistent runtime endpoints (published repo only; a 404 here is normal in staging) -->
   <script src="config.public.js" defer></script>
   <script src="core/app.js" defer></script>
@@ -49,7 +49,7 @@
     </header>
     <div id="ring-legend" class="ring-legend" hidden></div>
     <div id="turf-badge" class="turf-badge" hidden>👆 Draw turf with your finger</div>
-    <div id="basemap-menu" class="basemap-menu" role="menu"><button type="button" data-b="google">Google Hybrid</button><button type="button" data-b="esri">Esri Satellite</button><button type="button" data-b="osm">Street (OSM)</button></div>
+    <div id="basemap-menu" class="basemap-menu" role="menu"><button type="button" data-b="esri">Esri Satellite</button><button type="button" data-b="osm">Street (OSM)</button><button type="button" data-b="google">Google Hybrid (opt-in)</button></div>
     <div id="install-banner" class="install-banner" hidden><span id="install-text">Install the Doorway Field app</span><button type="button" class="btn primary" id="install-go">Install</button><button type="button" class="x" id="install-x" aria-label="Dismiss install banner">×</button></div>
     <div class="pills left">
       <button type="button" class="pill" id="pill-filter" aria-label="Filters">⚟<b id="filter-badge" class="badge" hidden></b></button>
@@ -59,7 +59,7 @@
       <button type="button" class="pill" id="pill-stamp" aria-label="Rapid-Stamp mode">⚡</button>
     </div>
     <div class="pills right">
-      <button type="button" class="pill mode-pill" id="pill-layers" aria-label="Basemap: Google Hybrid, Esri Satellite or Street">Hybrid ▾</button>
+      <button type="button" class="pill mode-pill" id="pill-layers" aria-label="Basemap: Esri Satellite, Street or Google Hybrid (opt-in)">Esri ▾</button>
       <button type="button" class="pill" id="pill-drop" aria-label="Drop pin">⊕</button>
       <button type="button" class="pill" id="pill-compass" aria-label="Compass: reset north">N</button>
       <button type="button" class="pill gps" id="pill-gps" aria-label="Recenter and follow me">◎</button>
@@ -78,7 +78,7 @@
         <div><h2 id="card-name">Homeowner</h2><span id="card-status" class="status-chip">Prospects (New)</span></div>
         <div class="card-head-actions"><a class="icon-btn" id="card-nav" target="_blank" rel="noopener" href="#" aria-label="Navigate with Google Maps">➤</a><a class="icon-btn call" id="card-call" hidden aria-label="Call">☎</a><a class="icon-btn call" id="card-text" hidden aria-label="Text Customer" title="Text Customer">✉</a><button type="button" class="pill-outline" id="card-details">Details</button><button type="button" class="x" id="card-close" aria-label="Close">×</button></div>
       </div>
-      <div id="card-score" class="card-score" aria-label="Today's scoreboard: knocks, contacts, sold"><span><b id="sc-knocks">0</b> Knocks</span><span><b id="sc-contacts">0</b> Contacts</span><span><b id="sc-sold">0</b> Sold</span><button type="button" class="pill-outline small" id="sc-team">Me</button><button type="button" class="pill-outline small blitz" id="sc-blitz" aria-label="Blitz Board and knock streak">🔥 0</button></div>
+      <div id="card-score" class="card-score" aria-label="Today's scoreboard: knocks, contacts, sold (2-a-day pace)"><span><b id="sc-knocks">0</b> Knocks</span><span><b id="sc-contacts">0</b> Contacts</span><span id="sc-sold-wrap" class="sc-pace"><b id="sc-sold">0</b><i id="sc-pace">/2</i> Sold</span><button type="button" class="pill-outline small" id="sc-team">Me</button><button type="button" class="pill-outline small blitz" id="sc-blitz" aria-label="Blitz Board and knock streak">🔥 0</button></div>
       <p id="card-address" class="address" role="button" tabindex="0" title="Tap to copy"></p>
       <p id="card-meta" class="muted"></p>
       <p id="card-appt" class="appt"></p>
@@ -113,7 +113,7 @@
     <header class="viewhead"><h1>Admin</h1><p class="muted">Saved on this device until the Doorway Field API ships; the server re-checks every admin action</p></header>
     <div class="manager-only team-card"><h3>Team &amp; Logins</h3>
       <div class="pv-scroll"><table class="grid"><thead><tr><th>Name</th><th>Role</th><th>Default Campaign</th><th>Status</th><th></th></tr></thead><tbody id="team-body"></tbody></table></div>
-      <form id="team-form" class="filters team-form"><input id="tm-name" placeholder="Full name" maxlength="40" aria-label="Full name"><select id="tm-role" aria-label="Role"><option>Agent</option><option>Manager</option></select><select id="tm-camp" aria-label="Default campaign"></select><input id="tm-pin" inputmode="numeric" maxlength="4" placeholder="4-digit PIN" aria-label="4-digit PIN" autocomplete="off"><button class="btn primary" type="submit">+ Add / Update Rep</button></form>
+      <form id="team-form" class="filters team-form"><input id="tm-name" placeholder="Full name" maxlength="40" aria-label="Full name"><select id="tm-role" aria-label="Role"><option>Agent</option><option>Manager</option></select><select id="tm-camp" aria-label="Default campaign"></select><input id="tm-pin" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" aria-label="6-digit PIN" autocomplete="off"><button class="btn primary" type="submit">+ Add / Update Rep</button></form>
     </div>
     <h3>Import leads (CSV)</h3>
     <div class="filters"><label class="inline">Campaign <select id="imp-campaign"></select></label><a href="#" id="sample-csv" class="link">Download Sample CSV</a></div>
@@ -142,7 +142,7 @@
         <input id="rf-id" type="hidden"><label class="inline">Name <input id="rf-name" required maxlength="40"></label>
         <label class="inline">Role <select id="rf-role"><option>Owner</option><option>Manager</option><option selected>Agent</option></select></label>
         <label class="inline">Team <input id="rf-team" maxlength="30"></label><label class="inline">Default campaign <select id="rf-default"></select></label><label class="inline">Ring colour <input id="rf-color" type="color"></label>
-        <label class="inline">PIN (4–8 digits, "-" clears) <input id="rf-pin" inputmode="numeric" maxlength="8"></label>
+        <label class="inline">New PIN (6 digits, "-" clears) <input id="rf-pin" inputmode="numeric" maxlength="6"></label> <label class="inline"><input id="rf-active" type="checkbox" checked> Active</label>
         <div id="rf-camps" class="camp-list"></div>
         <div class="pv-actions"><button type="button" class="btn" id="rf-cancel">Cancel</button><button type="submit" class="btn primary">Save</button></div>
       </form>

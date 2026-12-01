@@ -7,16 +7,16 @@ window.DF_CONFIG = (function () {
   // v2.4.5: remember the last live Sync URL, so a missing / uncached config.env.js (offline PWA open, SW update) never drops the phone to local-only
   try { if (env.API_URL) localStorage.setItem('df.env_api', env.API_URL); else { const last = localStorage.getItem('df.env_api'); if (/^https:\/\//.test(last || '')) env.API_URL = last; } } catch (e) { /* private mode */ }
   return Object.assign({
-  VERSION: '2.6.0',
+  VERSION: '2.7.0',
   ORG_ID: 'doorway',
   API_URL: '',                 // stays blank here: the live Sync URL lives in config.env.js. Admin › Sync Outbox can also set one per device
   FIXTURE_URL: '',             // tests/dev only
-  BASEMAP: 'google',           // Google Hybrid primary (rooftop clarity). Any tile failure / rate limit → Esri imagery + labels automatically (then OpenStreetMap)
+  BASEMAP: 'esri',             // v2.6.1: Esri imagery + labels is the default (terms-safe). Google Hybrid is a rep's opt-in only (Hybrid ▾ menu, saved per phone); tile failure → Esri → OpenStreetMap
   IMAGERY: 'esri',             // fallback imagery: 'esri' | 'usgs'
   DEFAULT_MODE: 'hybrid',
   FLUSH_EVERY_MS: 120000,      // batched background sync (also on screen-off / app-hide and the manual Sync button)
   UNDO_MS: 5000,
-  CAMPAIGNS: ['Fidium', 'AT&T Fiber', 'Brightspeed', 'Frontier'],
+  CAMPAIGNS: ['Fidium', 'AT&T Fiber', 'DIRECTV'],   // v2.7: active Doorway campaigns (06 Rate Card). T-Mobile Fiber + Mountain High inactive; Admin can still add any
   DEFAULT_CAMPAIGN: 'Fidium',  // legacy v1 leads + rows imported without a campaign
   // Public seed only: the Owner + generic sample roles. Real team names / PINs are entered in Admin › Roster (saved in IndexedDB on the
   // device and synced through the private Sync endpoint), so no rep names or emails ever sit in the public repo.

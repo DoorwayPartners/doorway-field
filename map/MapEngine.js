@@ -24,7 +24,8 @@
   // Basemap chain (v2.4.4): DF.map.base = 'esri' (default) | 'google' | 'osm' (OpenFreeMap street vectors, OSM data). On tile failure → next.
   const NEXT = { google: 'esri', esri: 'osm', osm: 'esri' }, NAMES = { google: 'Google', esri: 'Esri imagery', osm: 'OpenStreetMap street map' };
   const APP_SRC = { leads: 1, lasso: 1, route: 1, me: 1, 'turf-draw': 1 };
-  const base = () => DF.map.base || (DF.map.base = [DF.store.get('basemap', ''), DF.cfg.BASEMAP].find(k => ['google', 'esri', 'osm'].includes(k)) || 'esri');   // rep's pick wins
+  // v2.6.1: Google tiles only when the rep picked them on this phone (opt-in); a config / env default can choose Esri or OSM, never Google
+  const base = () => DF.map.base || (DF.map.base = [DF.store.get('basemap', ''), ['esri', 'osm'].includes(DF.cfg.BASEMAP) ? DF.cfg.BASEMAP : ''].find(k => ['google', 'esri', 'osm'].includes(k)) || 'esri');   // rep's pick wins
   function buildStyle(m) {
     const t = DF.cfg.TILES, b = base();
     if (b === 'google') {                                                  // Google Hybrid (labels, borders, shields) | Street | Satellite
@@ -177,7 +178,7 @@
   const primary = () => { const src = Object.keys(((map && map.getStyle && map.getStyle()) || {}).sources || {}).filter(id => !APP_SRC[id]); return src.includes('imagery') ? 'imagery' : src[0]; };
   function swap() { if (swaps >= 2) return; swaps++; DF.map.base = NEXT[base()]; DF.map.fallback = true; DF.toast('Map tiles unavailable: switched to ' + NAMES[DF.map.base]); setMode(DF.map.base === 'osm' ? 'street' : mode === 'street' ? 'hybrid' : mode); }
   function arm() { tileErr = 0; ok = {}; clearTimeout(dog); dog = setTimeout(() => { const p = primary(); if (p && !ok[p]) swap(); }, base() === 'google' ? (DF.cfg.TILE_WATCHDOG_MS || 2500) : 8000); }
-  // ---- 1-tap basemap switcher (Hybrid ▾): Google Hybrid | Esri Satellite (imagery + road / place labels) | Street (OSM) ----
+  // ---- 1-tap basemap switcher (Esri ▾): Esri Satellite (default: imagery + road / place labels) | Street (OSM) | Google Hybrid (rep opt-in) ----
   const LABEL = { hybrid: 'Hybrid', street: 'Street', satellite: 'Satellite' };
   const choice = m => base() === 'osm' || m === 'street' ? 'osm' : base();
   const label = m => { const b = DF.$('#pill-layers'); if (b) b.textContent = (choice(m) === 'osm' ? 'Street' : choice(m) === 'esri' ? 'Esri' : LABEL[m]) + ' ▾';
