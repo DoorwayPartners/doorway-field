@@ -14,6 +14,7 @@ node -e 'require("playwright").chromium.executablePath()' >/dev/null 2>&1 || npx
 [ ! -f config.env.js ] || node tests/check_env.js config.env.js || die "config.env.js rejected (allowed: API_URL https, ORG_ID, BASEMAP, IMAGERY)"
 node tests/scan_secrets_csp.js || die "secret / CSP scan failed. Nothing was published."
 [ ! -d server ] || node tests/test_field_api.js || die "Field API (server) suite failed. Nothing was published."
+[ ! -d server ] || node tests/test_field_api_v122.js || die "Field API 1.2.2 suite (Events_GPS, archive, 6-digit PINs, merge-safe roster) failed. Nothing was published."
 node tests/test_doorway_field.js || die "core golden suite failed. Nothing was published."
 node tests/test_field_v2.js || die "v2 golden suite failed. Nothing was published."
 node tests/test_field_v3.js || die "v2.4.4 field-velocity suite failed. Nothing was published."

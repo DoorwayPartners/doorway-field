@@ -32,7 +32,7 @@
   function editRep(id) {
     const r = DF.roster.get(id) || { id: '', name: '', role: 'Agent', team: '', campaigns: [], color: '#00a3a3' };
     $('#rf-id').value = r.id; $('#rf-name').value = r.name; $('#rf-role').value = r.role; $('#rf-team').value = r.team || ''; $('#rf-color').value = COLOR.test(r.color) ? r.color : '#00a3a3';
-    $('#rf-pin').value = ''; DF.$$('#rf-camps input').forEach(i => { i.checked = (r.campaigns || []).includes(i.value); });
+    $('#rf-pin').value = ''; $('#rf-active').checked = r.active !== false; DF.$$('#rf-camps input').forEach(i => { i.checked = (r.campaigns || []).includes(i.value); });
     $('#rf-default').innerHTML = '<option value="">Auto (first campaign)</option>' + DF.campaigns().map(c => '<option>' + DF.esc(c) + '</option>').join(''); $('#rf-default').value = r.defaultCampaign || '';
     $('#roster-form').hidden = false;
   }
@@ -40,15 +40,18 @@
     if (e) e.preventDefault();
     if (!DF.isOwner()) return null;
     const name = $('#rf-name').value.trim(); if (!name) return null;
-    const list = DF.roster.all().map(x => Object.assign({}, x)), old = list.find(x => x.id === $('#rf-id').value);
-    const r = old || { id: slug(name) };
+    const list = DF.roster.all().map(x => Object.assign({}, x)), found = list.find(x => x.id === $('#rf-id').value), old = found ? Object.assign({}, found) : null;
+    const r = found || { id: slug(name) };
     if (!old && list.some(x => x.id === r.id)) r.id += '-' + list.length;
     Object.assign(r, { name, role: $('#rf-role').value, team: $('#rf-team').value.trim(), color: COLOR.test($('#rf-color').value) ? $('#rf-color').value : '#888888',
       campaigns: DF.$$('#rf-camps input').filter(i => i.checked).map(i => i.value) });
     const dc = $('#rf-default').value; if (dc) { r.defaultCampaign = dc; r.campaigns = [dc].concat(r.campaigns.filter(c => c !== dc && (c !== '*' || r.campaigns.includes('*')))); } else delete r.defaultCampaign;   // default first: survives the server roster
     const pin = $('#rf-pin').value.trim();
-    if (pin === '-') delete r.pin; else if (/^\d{4,8}$/.test(pin)) r.pin = DF.hash(r.id + ':' + pin);   // convenience lock, not real security
-    if (!old) list.push(r);
+    if (pin && pin !== '-' && !DF.PIN_NEW.test(pin)) { DF.toast('New PIN = exactly 6 digits'); return null; }   // v2.6.1 (API 1.2.2 enforces it too)
+    if (pin === '-') delete r.pin; else if (pin) DF.setPin(r, pin);
+    const act = $('#rf-active').checked; if (old && act !== (old.active !== false)) r.active = act;       // explicit only: leaving a rep out never deactivates
+    r.updated_at = new Date().toISOString();                                                            // this edit's stamp; base rev rides along (merge-safe)
+    if (!found) list.push(r);
     if (!list.some(x => x.role === 'Owner')) { DF.toast('Keep at least one Owner'); return null; }
     await DF.roster.save(list);
     DF.sync.append({ type: 'roster', roster: list });                       // to the private Sync endpoint, never into source
@@ -64,7 +67,7 @@
     const r = DF.roster.get(id); if (!r || !DF.isOwner() || r.role === 'Owner') return null;
     const token = DF.newToken(), h = await DF.sha256(token), exp = Date.now() + 7 * 864e5;
     await DF.roster.save(DF.roster.all().map(x => x.id === r.id ? Object.assign({}, x, { invite: { h, exp } }) : x));
-    DF.sync.append({ type: 'invite', rep: r.id, name: r.name, role: r.role, team: r.team || '', campaigns: r.campaigns || [], color: r.color, pin: r.pin || '', h, exp });
+    DF.sync.append({ type: 'invite', rep: r.id, name: r.name, role: r.role, team: r.team || '', campaigns: r.campaigns || [], color: r.color, pin: r.pin || '', pin_digits: r.pin && r.pin_digits === 6 ? 6 : undefined, h, exp });
     const url = inviteUrl(token); $('#invite-out').value = url; $('#invite-row').hidden = false;
     try { await navigator.clipboard.writeText(url); DF.toast('Invite Link Copied!'); }
     catch (e) { $('#invite-out').select(); DF.toast('Invite link ready: copy it from the box'); }

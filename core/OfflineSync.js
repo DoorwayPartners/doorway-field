@@ -147,6 +147,7 @@
 
   // ---- flush: text/plain POST (no CORS preflight for Apps Script), idempotent on event_id ----
   const syncUrl = () => meta.sync_url || DF.cfg.API_URL;
+  let busyMs = 0;                                                       // v2.6.1: server busy backoff (5 s → 10 → 20 … ≤ 60 s, jittered)
   async function flush(opts) {
     if (flushing) return { skipped: true };
     if (!syncUrl() || navigator.onLine === false) { DF.bus.emit('sync:state', !syncUrl() ? 'local' : queue.size ? 'pending' : 'offline'); return { skipped: true }; }   // 'local' = no Sync URL at all, never just offline
@@ -158,7 +159,9 @@
         keepalive: !!(opts && opts.hidden) && payload.length < 60000 });   // screen-off flush survives the app going to the background
       const j = await res.json();
       if (!j.ok && j.error === 'auth') DF.bus.emit('sync:auth');                          // no / expired session: the app asks for the PIN again
+      if (!j.ok && j.error === 'busy') { busyMs = Math.min(60000, Math.max(+j.retry_ms || 5000, busyMs * 2 || 0)); throw new Error('busy'); }   // v2.6.1: API 1.2.2 lock busy → retry with backoff
       if (!j.ok) throw new Error(j.error || 'sync refused');
+      busyMs = 0;
       const acc = j.accepted || batch.map(e => e.event_id);
       acc.forEach(id => queue.delete(id));
       if (acc.length) await idb('queue', 'readwrite', s => { acc.forEach(id => s.delete(id)); });
@@ -170,12 +173,13 @@
         const loc = {}; (meta.roster || []).forEach(r => { loc[r.id] = r; });
         await setMeta('roster', j.roster.map(r => Object.assign({}, r, loc[r.id] && loc[r.id].pin ? { pin: loc[r.id].pin } : {}, loc[r.id] && loc[r.id].invite ? { invite: loc[r.id].invite } : {}, loc[r.id] && loc[r.id].defaultCampaign ? { defaultCampaign: loc[r.id].defaultCampaign } : {}))); DF.bus.emit('roster:changed');
       }
+      if (j.roster_conflicts || j.pin_rejected) DF.toast(j.pin_rejected ? 'PIN not saved: new PINs must be exactly 6 digits' : 'Roster: a newer server copy was kept for ' + j.roster_conflicts.length + ' rep(s)');   // API 1.2.2
       if (Array.isArray(j.campaigns) && j.campaigns.length) await setMeta('campaigns', j.campaigns);
       if (j.server_ts) await setMeta('since', j.server_ts);
       DF.bus.emit('sync:state', queue.size ? 'pending' : 'synced');
       return { sent: batch.length, accepted: acc.length };
-    } catch (e) { DF.bus.emit('sync:state', 'offline'); return { error: String(e.message || e) }; }
-    finally { flushing = false; if (queue.size && navigator.onLine !== false && syncUrl()) scheduleFlush(15000); }
+    } catch (e) { if (String(e.message || e) !== 'busy') busyMs = 0; DF.bus.emit('sync:state', 'offline'); return { error: String(e.message || e) }; }
+    finally { flushing = false; if (busyMs && navigator.onLine !== false && syncUrl()) scheduleFlush(busyMs + Math.round(Math.random() * 1000)); else if (queue.size && navigator.onLine !== false && syncUrl()) scheduleFlush(15000); }
   }
   function scheduleFlush(ms) { clearTimeout(flushTimer); flushTimer = setTimeout(flush, ms); }
   function startAuto() {

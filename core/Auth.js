@@ -78,14 +78,14 @@
       const sel = DF.$('#signin-name'), uname = DF.$('#signin-id'), pinEl = DF.$('#signin-pin'), err = m => { DF.$('#signin-err').textContent = m; };
       DF.$('#signin-banner').hidden = !(opts.banner || (!inv && saved && saved.id));
       const generic = r => /^(Manager|Agent) \d+$/.test(r.name) && !r.pin;                 // public placeholder seats are never offered
-      const listed = DF.roster.all().filter(r => (inv && r.id === inv.id) || (saved && r.id === saved.id) || r.pin || (online && !generic(r)));   // tap your name + PIN
+      const listed = DF.roster.all().filter(r => r.active !== false).filter(r => (inv && r.id === inv.id) || (saved && r.id === saved.id) || r.pin || (online && !generic(r)));   // tap your name + PIN
       sel.innerHTML = listed.sort((a, b) => a.name.localeCompare(b.name)).map(r => '<option value="' + DF.esc(r.id) + '">' + DF.esc(r.name) + '</option>').join('') + (online ? '<option value="__id">Other rep: enter Rep ID</option>' : '');
       if (inv) { sel.value = inv.id; DF.$('#signin-title').textContent = 'Welcome, ' + inv.name.split(' ')[0]; } else if (saved && DF.roster.get(saved.id)) sel.value = saved.id;
       err(DF.inviteMsg || (!listed.length && !online ? 'This phone is not set up yet: open your invite link.' : ''));
       // semantic username + password pair (autocomplete username / current-password): the name list just fills the Rep ID
       const showPin = () => { const other = sel.value === '__id', r = other ? null : DF.roster.get(sel.value), setPin = !!(r && !r.pin && inv && r.id === inv.id);
         if (r) uname.value = r.id; else if (other && DF.roster.get(uname.value)) uname.value = '';
-        DF.$('#signin-pin-row').hidden = !(other || r); DF.$('#signin-pin-label').textContent = setPin ? 'Set your PIN (4-8 digits)' : 'PIN / Password';
+        DF.$('#signin-pin-row').hidden = !(other || r); DF.$('#signin-pin-label').textContent = setPin ? 'Set your PIN (6 digits)' : 'PIN / Password';
         pinEl.autocomplete = setPin ? 'new-password' : 'current-password'; };
       sel.onchange = showPin; showPin();
       uname.oninput = () => { const id = uname.value.trim().toLowerCase(); sel.value = DF.roster.get(id) && Array.from(sel.options).some(o => o.value === id) ? id : (online ? '__id' : sel.value); DF.$('#signin-pin-row').hidden = false; };
@@ -116,10 +116,10 @@
           if (!res.ok) return err(res.error === 'locked' ? 'Too many tries: wait 15 minutes' : res.error === 'offline' ? 'No connection: try again' : 'Wrong PIN');
           return done(res.rep.id);
         }
-        if (!/^\d{4,8}$/.test(pin)) return err('Set a 4-8 digit PIN');                       // invited rep without a PIN: one is required now
+        if (!DF.PIN_NEW.test(pin)) return err('Set a 6-digit PIN');                         // invited rep without a PIN: one is required now (v2.6.1: 6 digits)
         const ph = DF.hash(r.id + ':' + pin);
         await DF.roster.save(DF.roster.all().map(x => x.id === r.id ? Object.assign({}, x, { pin: ph }) : x));
-        done(r.id, () => { if (online) DF.sync.append({ type: 'pin_set', pin_hash: ph }); });
+        done(r.id, () => { if (online) DF.sync.append({ type: 'pin_set', pin_hash: ph, pin_digits: 6 }); });
       };
     });
   }

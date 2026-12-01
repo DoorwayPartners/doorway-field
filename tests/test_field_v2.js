@@ -17,7 +17,7 @@ const lines = t => t.trimEnd().split('\r\n');
     const { context, page, errors } = await newPage(L.browser, L.base, { user: OWNER });
     await ready(page);
     const camps = await page.$$eval('#campaign-menu button', b => b.map(x => x.textContent));
-    ok(camps.join() === 'All Campaigns,Fidium,AT&T Fiber,Brightspeed,Frontier' && (await page.textContent('#campaign-pill')) === 'All Campaigns ▾', 'Owner campaign pill: All Campaigns + Fidium, AT&T Fiber, Brightspeed, Frontier', camps);
+    ok(camps.join() === 'All Campaigns,Fidium,AT&T Fiber,DIRECTV' && (await page.textContent('#campaign-pill')) === 'All Campaigns ▾', 'Owner campaign pill: All Campaigns + Fidium, AT&T Fiber, DIRECTV', camps);
     ok(await visibleCount(page) === 50, 'All Campaigns shows every pin (50)');
     await page.click('#campaign-pill'); await page.click('#campaign-menu button[data-c="AT&T Fiber"]');
     ok(await visibleCount(page) === 25 && (await page.textContent('#campaign-pill')) === 'AT&T Fiber ▾', '1-tap switch to AT&T Fiber filters the map to its 25 pins');
@@ -156,11 +156,11 @@ const lines = t => t.trimEnd().split('\r\n');
     await page.click('#bulk-delete'); await page.click('#bulk-delete');
     ok(await page.evaluate(ids => ids.every(id => DF.sync.get(id)._deleted), ids3), 'List › Bulk Delete (two taps)');
     // ---- admin: campaign import, batch delete, clear turf, campaigns, roster, outbox ----
-    await page.click('.tab[data-tab=admin]'); await page.selectOption('#imp-campaign', 'Brightspeed');
+    await page.click('.tab[data-tab=admin]'); await page.selectOption('#imp-campaign', 'DIRECTV');
     await page.setInputFiles('#csv-input', { name: 'bright.csv', mimeType: 'text/csv', buffer: Buffer.from(SR19.join(',') + '\r\n,Agent 1,New,,Q,One,,,1 BRIGHT WAY,,SANFORD,ME,04073,US,43.452,-70.761,,,\r\n,,New,,Q,Two,,,2 BRIGHT WAY,,SANFORD,ME,04073,US,43.4521,-70.7611,,,\r\n,,NH1,,Q,Three,,,3 BRIGHT WAY,,SANFORD,ME,04073,US,43.4522,-70.7612,,,\r\n') });
     await page.waitForSelector('#import-preview:not([hidden])'); await page.click('#pv-submit'); await page.waitForTimeout(300);
     const br = await page.evaluate(() => DF.sync.all().filter(r => /BRIGHT WAY/.test(r.address)).map(r => r.campaign));
-    ok(br.length === 3 && br.every(c => c === 'Brightspeed'), 'CSV Import › Campaign selector stamps every imported lead (Brightspeed)', br);
+    ok(br.length === 3 && br.every(c => c === 'DIRECTV'), 'CSV Import › Campaign selector stamps every imported lead (Brightspeed)', br);
     await page.click('#imports-body .del-batch');
     ok(await page.evaluate(() => DF.sync.all().filter(r => /BRIGHT WAY/.test(r.address)).length === 0 && DF.imports.history()[0].status === 'Deleted'), 'Imports › Delete Batch removes only that batch');
     await page.evaluate(() => DF.setCampaign('AT&T Fiber')); const before = await page.evaluate(() => DF.sync.all().length), attN = await page.evaluate(() => DF.sync.all().filter(r => r.campaign === 'AT&T Fiber').length);
@@ -170,8 +170,16 @@ const lines = t => t.trimEnd().split('\r\n');
     await page.fill('#camp-name', 'Ziply'); await page.click('#camp-add'); await page.waitForTimeout(300);
     ok((await page.$$eval('#campaign-menu button', b => b.map(x => x.textContent))).includes('Ziply'), '+ Add Campaign appears in the campaign pill');
     await page.click('#roster-add'); await page.fill('#rf-name', 'Agent 3'); await page.selectOption('#rf-role', 'Agent'); await page.fill('#rf-team', 'Team 2'); await page.fill('#rf-pin', '4321');
-    await page.check('#rf-camps input[value="Frontier"]'); await page.click('#roster-form button[type=submit]');
-    ok(await page.evaluate(() => { const r = DF.roster.get('agent-3'); return r && r.pin && r.pin !== '4321' && r.campaigns.join() === 'Frontier' && !JSON.stringify(DF.roster.all()).includes('@'); }), 'Roster add: name, role, team, campaigns, hashed PIN, zero emails');
+    await page.check('#rf-camps input[value="DIRECTV"]'); await page.click('#roster-form button[type=submit]');
+    const p4 = await page.evaluate(() => ({ toast: DF.$('#toast-msg').textContent, none: !DF.roster.get('agent-3') })); await page.fill('#rf-pin', '432109');   // v2.6.1: 6-digit new PINs
+    await page.check('#rf-camps input[value="DIRECTV"]'); await page.click('#roster-form button[type=submit]');
+    ok(await page.evaluate(() => { const r = DF.roster.get('agent-3'); return r && r.pin && r.pin !== '4321' && r.campaigns.join() === 'DIRECTV' && !JSON.stringify(DF.roster.all()).includes('@'); }), 'Roster add: name, role, team, campaigns, hashed PIN, zero emails');
+    ok(p4.toast === 'New PIN = exactly 6 digits' && p4.none, 'v2.6.1: Edit Rep refuses a 4-digit new PIN (6 digits)', p4);
+    await page.click('#roster-body tr[data-id="agent-3"] .r-edit'); await page.uncheck('#rf-active'); await page.click('#roster-form button[type=submit]'); await page.waitForTimeout(250);
+    const da = await page.evaluate(() => { const e = DF.sync.events().filter(x => x.type === 'roster').pop(), a3 = e.roster.find(x => x.id === 'agent-3'), others = e.roster.filter(x => x.id !== 'agent-3');
+      return { a3: a3.active === false && !!a3.updated_at, others: others.every(x => x.active !== false) }; });
+    ok(da.a3 && da.others, 'v2.6.1: deactivating is an explicit Active toggle (active:false + updated_at on that rep only); other reps never carry active:false', da);
+    await page.click('#roster-body tr[data-id="agent-3"] .r-edit'); await page.check('#rf-active'); await page.click('#roster-form button[type=submit]'); await page.waitForTimeout(250);
     await context.setOffline(true); await page.evaluate(id => DF.card.dispose(id, 'NH3', { source: 'tap' }), gl.lead_id); await page.waitForTimeout(300);
     await page.evaluate(() => DF.admin.renderOutbox());
     ok(/^[1-9]\d* pending$/.test(await page.textContent('#outbox-pill')), 'Sync Outbox: pending count pill while offline', await page.textContent('#outbox-pill'));
@@ -187,7 +195,7 @@ const lines = t => t.trimEnd().split('\r\n');
     const bm = await page.evaluate(() => { const st = DF.map.instance.getStyle().sources, keep = DF.map.base; DF.map.base = 'google'; const m = DF.map.buildStyle('street').sources.imagery.tiles[0], s = DF.map.buildStyle('satellite').sources.imagery.tiles[0]; DF.map.base = keep;
       return { base: DF.map.base, live: st.imagery.tiles[0], ref: (st['ref-roads'] || {}).tiles + ' ' + (st['ref-places'] || {}).tiles, m, s, cl: JSON.stringify(DF.map.CLUSTER) }; });
     const er = await page.evaluate(() => { const keep = DF.map.base; DF.map.base = 'esri'; const st = DF.map.buildStyle('hybrid').sources; DF.map.base = keep; return (st['ref-roads'] || {}).tiles + ' ' + (st['ref-places'] || {}).tiles + ' ' + st.imagery.tiles[0]; });
-    ok(bm.base === 'google' && /mt\d\.google\.com\/vt\/lyrs=y&/.test(bm.live) && /lyrs=m&/.test(bm.m) && /lyrs=s&/.test(bm.s) && /World_Transportation/.test(er) && /World_Boundaries_and_Places/.test(er) && bm.cl === '{"maxZoom":11,"radius":24}', 'Google Hybrid primary · Esri imagery + road / place labels as the fallback · clusters unchanged', [bm, er]);
+    ok(bm.base === 'esri' && /World_Imagery/.test(bm.live) && /lyrs=m&/.test(bm.m) && /lyrs=s&/.test(bm.s) && /World_Transportation/.test(er) && /World_Boundaries_and_Places/.test(er) && bm.cl === '{"maxZoom":11,"radius":24}', 'v2.6.1: Esri imagery + road / place labels by default · Google Hybrid / Street / Satellite only when picked (opt-in) · clusters unchanged', [bm, er]);
     const noteId = await page.evaluate(() => { const r = DF.sync.all().find(x => DF.inCampaign(x)); DF.sync.mutate(r.lead_id, { rep_note: 'blue door zebra gate' }, 'note', { text: 'blue door zebra gate' }); return r.lead_id; });
     await page.click('#pill-search'); await page.fill('#search-input', 'zebra');
     const local = await page.$$eval('#search-results li:not(.geo)', l => l.length);
@@ -217,8 +225,8 @@ const lines = t => t.trimEnd().split('\r\n');
       return { g, live: st, esriSize: e.tileSize, dpr: window.devicePixelRatio, top: pr.top, below: pr.top > hdr.bottom + 20, label: DF.$('#pill-layers').textContent }; });
     await page.evaluate(() => DF.map.setMode('street')); await page.waitForFunction(() => DF.map.ready && DF.map.mode === 'street'); const lblS = await page.textContent('#pill-layers');
     await page.evaluate(() => DF.map.setMode('hybrid')); await page.waitForFunction(() => DF.map.ready && DF.map.mode === 'hybrid');
-    ok(/&scale=2$/.test(rt3.g) && /&scale=2$/.test(rt3.live) && rt3.esriSize === (rt3.dpr >= 2 ? 128 : 256) && rt3.top >= 108 && rt3.below && rt3.label === 'Hybrid ▾' && lblS === 'Street ▾',
-      'retina tiles (Google scale=2, Esri 2x density) · right controls at 108 px · layers button reads "Hybrid ▾"', [rt3, lblS]);
+    ok(/&scale=2$/.test(rt3.g) && /World_Imagery/.test(rt3.live) && rt3.esriSize === (rt3.dpr >= 2 ? 128 : 256) && rt3.top >= 108 && rt3.below && rt3.label === 'Esri ▾' && lblS === 'Street ▾',
+      'retina tiles (Google opt-in scale=2, Esri 2x density) · right controls at 108 px · layers button reads "Esri ▾" (v2.6.1 default)', [rt3, lblS]);
     await tap(page, noteId, 'NH1'); await page.waitForTimeout(300);
     await page.click('#card-details'); await page.click('.dtab[data-dtab=history]');
     await page.fill('#d-note', 'gate code 4411'); await page.click('#d-note-form button[type=submit]'); await page.waitForTimeout(150);
@@ -259,7 +267,7 @@ const lines = t => t.trimEnd().split('\r\n');
     await a.page.click('#pill-filter'); await a.page.uncheck('#f-others');
     ok(await a.page.evaluate(() => DF.map.fc().features.every(f => DF.sync.get(f.properties.lead_id).assigned_rep_email === 'agent-1')), 'Filter › My Leads only');
     await a.context.close();
-    const fb = await newPage(L.browser, L.base, { user: AGENT_A, block: /mt\d\.google\.com/ }); await ready(fb.page);
+    const fb = await newPage(L.browser, L.base, { user: AGENT_A, basemap: 'google', block: /mt\d\.google\.com/ }); await ready(fb.page);
     await fb.page.waitForFunction(() => DF.map.fallback && DF.map.base === 'esri' && DF.map.ready, null, { timeout: 20000 });
     const fbs = await fb.page.evaluate(() => ({ t: DF.map.instance.getStyle().sources.imagery.tiles[0], pins: !!DF.map.instance.getSource('leads') }));
     await fb.context.close();
@@ -268,12 +276,20 @@ const lines = t => t.trimEnd().split('\r\n');
     const fos = await fo.page.evaluate(() => ({ img: !!DF.map.instance.getStyle().sources.imagery, pins: !!DF.map.instance.getSource('leads') && DF.map.fc().features.length > 0, toast: DF.$('#toast-msg').textContent }));
     await fo.context.close();
     ok(/arcgisonline/.test(fbs.t) && fbs.pins && !fos.img && fos.pins && /OpenStreetMap/.test(fos.toast), 'tile failure never leaves a white map: Google → Esri, Esri → OpenStreetMap street map (pins re-drawn)', [fbs, fos]);
+    const og = await newPage(L.browser, L.base, { user: AGENT_A, env: { API_URL: 'https://env.test/exec', BASEMAP: 'google' } }); await ready(og.page);   // v2.6.1: Google is a rep opt-in, never a config default
+    const ogs = await og.page.evaluate(() => ({ base: DF.map.base, t: DF.map.instance.getStyle().sources.imagery.tiles[0], label: DF.$('#pill-layers').textContent, first: DF.$('#basemap-menu button').dataset.b }));
+    await og.page.click('#pill-layers'); await og.page.click('#basemap-menu [data-b=google]'); await og.page.waitForFunction(() => DF.map.ready && DF.map.base === 'google');
+    const ogp = await og.page.evaluate(() => ({ saved: DF.store.get('basemap', ''), t: DF.map.instance.getStyle().sources.imagery.tiles[0] }));
+    await og.context.close();
+    ok(ogs.base === 'esri' && /World_Imagery/.test(ogs.t) && ogs.label === 'Esri ▾' && ogs.first === 'esri' && ogp.saved === 'google' && /mt\d\.google\.com/.test(ogp.t),
+      'v2.6.1 basemap: Esri default even if config.env.js says google; Google Hybrid only after the rep picks it (saved on this phone)', [ogs, ogp]);
     const iv = await newPage(L.browser, L.base, { path: '?token=' + invToken + '&role=Owner' });
     await iv.page.waitForSelector('#modal-signin.open');
     const ivs = await iv.page.evaluate(() => ({ sel: DF.$('#signin-name').value, title: DF.$('#signin-title').textContent, pinRow: !DF.$('#signin-pin-row').hidden, label: DF.$('#signin-pin-label').textContent, url: location.search }));
-    await iv.page.fill('#signin-pin', '2468'); await iv.page.click('#signin-form button[type=submit]'); await ready(iv.page);
-    const iva = await iv.page.evaluate(() => ({ id: DF.auth.id, role: DF.auth.role, camps: DF.auth.campaigns.join(), pin: DF.roster.get('agent-1').pin === DF.hash('agent-1:2468'), sess: !!(DF.store.get('session') || {}).token, pinSet: DF.sync.events().some(e => e.type === 'pin_set') }));
-    ok(ivs.sel === 'agent-1' && /Welcome, Agent/.test(ivs.title) && ivs.pinRow && /Set your PIN/.test(ivs.label) && ivs.url === '' && iva.id === 'agent-1' && iva.role === 'Agent' && iva.camps === 'Fidium' && iva.pin && iva.sess && iva.pinSet,
+    await iv.page.fill('#signin-pin', '2468'); await iv.page.click('#signin-form button[type=submit]');
+    const iv4 = await iv.page.evaluate(() => DF.$('#signin-err').textContent); await iv.page.fill('#signin-pin', '246800'); await iv.page.click('#signin-form button[type=submit]'); await ready(iv.page);
+    const iva = await iv.page.evaluate(() => ({ id: DF.auth.id, role: DF.auth.role, camps: DF.auth.campaigns.join(), pin: DF.roster.get('agent-1').pin === DF.hash('agent-1:246800'), sess: !!(DF.store.get('session') || {}).token, pinSet: DF.sync.events().some(e => e.type === 'pin_set' && e.pin_digits === 6) }));
+    ok(ivs.sel === 'agent-1' && /Welcome, Agent/.test(ivs.title) && ivs.pinRow && /Set your PIN \(6 digits\)/.test(ivs.label) && iv4 === 'Set a 6-digit PIN' && ivs.url === '' && iva.id === 'agent-1' && iva.role === 'Agent' && iva.camps === 'Fidium' && iva.pin && iva.sess && iva.pinSet,
       'token redeemed via the Sync endpoint: role from the authorized roster (URL role=Owner ignored), session, required PIN set + synced, link cleared', [ivs, iva]);
     await iv.context.close();
     const fk = await newPage(L.browser, L.base, { path: '?token=' + invToken });   // same token again (single use) + spoofed legacy link both fail closed
@@ -299,8 +315,8 @@ const lines = t => t.trimEnd().split('\r\n');
     await p.page.waitForSelector('#modal-signin.open'); await p.page.selectOption('#signin-name', 'agent-3');
     await p.page.fill('#signin-pin', '1111'); await p.page.click('#signin-form button');
     ok((await p.page.textContent('#signin-err')) === 'Wrong PIN', 'PIN sign-in rejects a wrong PIN');
-    await p.page.fill('#signin-pin', '4321'); await p.page.click('#signin-form button'); await ready(p.page);
-    ok(await p.page.evaluate(() => DF.auth.name === 'Agent 3' && DF.campaign === 'Frontier'), 'PIN sign-in → Agent 3 on Frontier');
+    await p.page.fill('#signin-pin', '432109'); await p.page.click('#signin-form button'); await ready(p.page);
+    ok(await p.page.evaluate(() => DF.auth.name === 'Agent 3' && DF.campaign === 'DIRECTV'), 'PIN sign-in → Agent 3 on DIRECTV');
     await p.context.close();
   } finally { await L.close(); }
   process.exit(H.report() ? 1 : 0);

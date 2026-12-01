@@ -86,9 +86,10 @@ async function newPage(browser, base, opts) {
     window.__csp = []; document.addEventListener('securitypolicyviolation', e => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));
     window.DF_CONFIG_OVERRIDE = Object.assign(o.noApi ? {} : { API_URL: 'https://api.test/exec' }, { FIXTURE_URL: '/tests/Brookline_Sanford_50.json', SW: false, FLUSH_EVERY_MS: 3000, ROSTER: o.roster }, o.override || {});
     if (!o.install && !localStorage.getItem('df.installDismissed')) localStorage.setItem('df.installDismissed', String(Date.now()));   // banner tested on purpose only
+    if (o.basemap && !localStorage.getItem('df.basemap')) localStorage.setItem('df.basemap', JSON.stringify(o.basemap));   // v2.6.1: a rep's saved basemap pick (Google is opt-in only)
     if (o.user && !localStorage.getItem('df.user')) localStorage.setItem('df.user', JSON.stringify({ id: o.user }));
     if (o.user && !o.noSession && !localStorage.getItem('df.session')) localStorage.setItem('df.session', JSON.stringify({ token: 'S-test', exp: Date.now() + 864e5 }));   // a preset user = a valid cached session
-  }, { user: opts.user || '', override: opts.override || null, roster: TEST_ROSTER, install: !!opts.install, noApi: !!opts.noApi, noSession: !!opts.noSession });
+  }, { user: opts.user || '', basemap: opts.basemap || '', override: opts.override || null, roster: TEST_ROSTER, install: !!opts.install, noApi: !!opts.noApi, noSession: !!opts.noSession });
   const page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.goto(base + (opts.path || ''));

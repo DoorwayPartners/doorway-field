@@ -38,6 +38,7 @@
   function prev() { const id = back.pop(); if (id) go(id); return id || null; }
 
   // ---- Today's Scoreboard (status events today; bulk changes don't count) ----
+  const PACE = 2;   // deals per rep per day (Doorway pacing target, not a quota)
   function score() {
     const day = new Date().toDateString(), c = { knocks: 0, contacts: 0, sold: 0 };
     DF.sync.events().forEach(e => {
@@ -45,6 +46,9 @@
       if (DF.sync.knock(e.to)) c.knocks++; if (DF.sync.contact(e.to)) c.contacts++; if (e.to === 'SOLD') c.sold++;
     });
     $('#sc-knocks').textContent = c.knocks; $('#sc-contacts').textContent = c.contacts; $('#sc-sold').textContent = c.sold; $('#sc-team').textContent = team ? 'Team' : 'Me';
+    // v2.7 2-a-day pace (same rule as the Ops Daily League): "/2" beside my Sold count, green once I hit 2; hidden on Team
+    c.paceHit = !team && c.sold >= PACE; $('#sc-pace').hidden = team; $('#sc-sold-wrap').classList.toggle('hit', c.paceHit);
+    $('#sc-sold-wrap').title = team ? '' : (c.paceHit ? '2-a-day hit ✓' : (PACE - c.sold) + ' more to hit 2 today');
     return c;
   }
 

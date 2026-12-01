@@ -20,6 +20,9 @@
   };
   DF.esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   DF.fmtTime = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+  // v2.6.1: every NEW PIN is exactly 6 digits (API 1.2.2 refuses shorter ones); existing 4-8 digit PINs keep signing in until changed.
+  DF.PIN_NEW = /^\d{6}$/; DF.PIN_ANY = /^\d{4,8}$/;
+  DF.setPin = (r, pin) => { const t = new Date().toISOString(); return Object.assign(r, { pin: DF.hash(r.id + ':' + pin), pin_digits: 6, pin_set_at: t, updated_at: t }); };   // stamps for merge-safe roster sync
   DF.hash = s => { let h1 = 0x811c9dc5, h2 = 0x01000193, i, c; s = String(s); for (i = 0; i < s.length; i++) { c = s.charCodeAt(i); h1 ^= c; h1 = Math.imul(h1, 16777619) >>> 0; h2 ^= c + i; h2 = Math.imul(h2, 2246822519) >>> 0; } return ('0000000' + h1.toString(16)).slice(-8) + ('0000000' + h2.toString(16)).slice(-8); };
 
   // ---- roster (seeded from config, edited in Admin, kept on the device until the API ships) ----
